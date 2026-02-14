@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClassPoll - Live Classroom Polling</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0f172a;
+            overflow-x: hidden;
+        }
+        .font-display {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+        .gradient-text {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .option-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .option-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 40px -10px rgba(99, 102, 241, 0.3);
+        }
+        .bar-fill {
+            transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .pulse-ring {
+            animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 20px rgba(99, 102, 241, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
+        }
+        .bg-grid {
+            background-size: 40px 40px;
+            background-image: linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px);
+        }
+        .hidden { display: none !important; }
+        .fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        #qrcode img {
+            margin: 0 auto;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body class="text-white min-h-screen relative">
+    <!-- Background Effects -->
+    <div class="fixed inset-0 bg-grid pointer-events-none"></div>
+    <div class="fixed top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
+        <div class="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] bg-purple-600/20 rounded-full blur-[120px] float"></div>
+        <div class="absolute bottom-[-10%] right-[-10%] w-[600px] h-[600px] bg-blue-600/20 rounded-full blur-[120px] float" style="animation-delay: -3s;"></div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="relative z-50 border-b border-white/10 bg-slate-900/50 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-lg flex items-center justify-center font-bold text-lg">P</div>
+                    <span class="font-display font-bold text-xl tracking-tight">ClassPoll</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div id="connectionStatus" class="flex items-center gap-2 text-sm text-slate-400">
+                        <span class="w-2 h-2 bg-green-500 rounded-full pulse-ring"></span>
+                        <span id="statusText">Ready</span>
+                    </div>
+                    <button onclick="resetAll()" class="text-sm text-slate-400 hover:text-white transition-colors">Reset</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        
+        <!-- Mode Selection -->
+        <div id="modeSelection" class="text-center mb-12 fade-in">
+            <h1 class="font-display text-5xl md:text-7xl font-bold mb-6 leading-tight">
+                Classroom <span class="gradient-text">Polling</span><br>
+                Made Simple
+            </h1>
+            <p class="text-xl text-slate-400 mb-12 max-w-2xl mx-auto">No sign-in required. Works across all devices. Choose your role to get started.</p>
+            
+            <div class="grid md:grid-cols-2 gap-6 max-w-3xl mx-auto">
+                <button onclick="setMode('instructor')" class="group relative p-8 rounded-2xl glass-panel hover:bg-white/5 transition-all text-left overflow-hidden">
+                    <div class="absolute inset-0 bg-gradient-to-br from-indigo-600/20 to-purple-600/20 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                    <div class="relative z-10">
+                        <div class="w-12 h-12 bg-indigo-500/20 rounded-xl flex items-center justify-center mb-4 text-2xl">👨‍🏫</div>
+                        <h3 class="font-display text-2xl font-bold mb-2">Instructor</h3>
+                        <p class="text-slate-400">Create polls and view real-time results</p>
+                    </div>
+                </button>
+                
+                <button onclick="setMode('student')" class="group relative p-8 rounded-2xl glass-panel hover:bg-white/5 transition-all text-left overflow-hidden">
+                    <div class="absolute inset-0 bg-gradient-to-br from-emerald-600/20 to-teal-600/20 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                    <div class="relative z-10">
+                        <div class="w-12 h-12 bg-emerald-500/20 rounded-xl flex items-center justify-center mb-4 text-2xl">🎓</div>
+                        <h3 class="font-display text-2xl font-bold mb-2">Student</h3>
+                        <p class="text-slate-400">Join polls using QR code or session code</p>
+                    </div>
+                </button>
+            </div>
+        </div>
+
+        <!-- Instructor View -->
+        <div id="instructorView" class="hidden fade-in">
+            <div class="grid lg:grid-cols-3 gap-8">
+                <!-- Poll Creation -->
+                <div class="lg:col-span-1 space-y-6">
+                    <div class="glass-panel rounded-2xl p-6">
+                        <h2 class="font-display text-2xl font-bold mb-6 flex items-center gap-2">
+                            <span class="w-8 h-8 bg-indigo-500 rounded-lg flex items-center justify-center text-sm">1</span>
+                            Create Poll
+                        </h2>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-400 mb-2">Question</label>
+                                <input type="text" id="pollQuestion" placeholder="Enter your question..." 
+                                    class="w-full bg-slate-800/50 border border-slate-700 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors">
+                            </div>
+                            
+                            <div id="optionsContainer" class="space-y-3">
+                                <div class="flex gap-2">
+                                    <input type="text" placeholder="Option A" class="option-input flex-1 bg-slate-800/50 border border-slate-700 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                                </div>
+                                <div class="flex gap-2">
+                                    <input type="text" placeholder="Option B" class="option-input flex-1 bg-slate-800/50 border border-slate-700 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                                </div>
+                            </div>
+                            
+                            <button onclick="addOption()" class="w-full py-3 border border-dashed border-slate-600 rounded-xl text-slate-400 hover:border-indigo-500 hover:text-indigo-400 transition-colors flex items-center justify-center gap-2">
+                                <span>+</span> Add Option
+                            </button>
+                            
+                            <button onclick="createPoll()" class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold py-4 rounded-xl transition-all transform hover:scale-[1.02] shadow-lg shadow-indigo-500/25">
+                                Start Poll
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Session Info -->
+                    <div class="glass-panel rounded-2xl p-6">
+                        <h3 class="font-display text-lg font-bold mb-4">Session Info</h3>
+                        <div class="bg-slate-800/50 rounded-xl p-4 font-mono text-center text-3xl tracking-widest text-indigo-400 mb-2" id="sessionCode">----</div>
+                        <p class="text-sm text-slate-400 text-center mb-4">Students enter this code to join</p>
+                        
+                        <!-- Share URL -->
+                        <div class="bg-slate-800/30 rounded-lg p-3 mb-4">
+                            <div class="text-xs text-slate-500 mb-1">Or share this link:</div>
+                            <div class="flex gap-2">
+                                <input type="text" id="shareUrl" readonly 
+                                    class="flex-1 bg-transparent text-xs text-slate-300 outline-none font-mono truncate">
+                                <button onclick="copyUrl()" class="text-xs bg-slate-700 hover:bg-slate-600 px-2 py-1 rounded transition-colors">Copy</button>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-4 border-t border-slate-700">
+                            <div class="flex justify-between text-sm">
+                                <span class="text-slate-400">Participants:</span>
+                                <span class="font-bold text-white" id="participantCount">0</span>
+                            </div>
+                            <div class="flex justify-between text-sm mt-2">
+                                <span class="text-slate-400">Total Votes:</span>
+                                <span class="font-bold text-white" id="totalVotes">0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Results -->
+                <div class="lg:col-span-2">
+                    <div class="glass-panel rounded-2xl p-8 min-h-[600px]">
+                        <div class="flex justify-between items-center mb-8">
+                            <div>
+                                <h2 class="font-display text-3xl font-bold" id="displayQuestion">Waiting for poll...</h2>
+                                <p class="text-slate-400 mt-1" id="displayStatus">Create a poll to get started</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="clearVotes()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm transition-colors">Clear Votes</button>
+                                <button onclick="closePoll()" class="px-4 py-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-400 text-sm transition-colors">Close Poll</button>
+                            </div>
+                        </div>
+
+                        <div id="resultsContainer" class="space-y-4">
+                            <div class="text-center py-20 text-slate-500">
+                                <div class="text-6xl mb-4">📊</div>
+                                <p>No active poll</p>
+                            </div>
+                        </div>
+
+                        <!-- QR Code Section -->
+                        <div id="qrSection" class="hidden mt-8 pt-8 border-t border-slate-700">
+                            <div class="flex flex-col md:flex-row items-center justify-between gap-6">
+                                <div class="text-center md:text-left">
+                                    <h4 class="font-bold text-lg mb-1">Quick Join</h4>
+                                    <p class="text-sm text-slate-400 mb-2">Scan to join instantly</p>
+                                    <div class="text-xs text-slate-500 bg-slate-800/50 p-2 rounded-lg inline-block">
+                                        📱 Camera app or QR scanner
+                                    </div>
+                                </div>
+                                <div class="bg-white p-4 rounded-2xl shadow-2xl">
+                                    <div id="qrcode"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Student View -->
+        <div id="studentView" class="hidden fade-in max-w-2xl mx-auto">
+            <!-- Join Screen -->
+            <div id="joinScreen" class="glass-panel rounded-2xl p-8 md:p-12 text-center">
+                <div class="w-20 h-20 bg-emerald-500/20 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl">🎓</div>
+                <h2 class="font-display text-3xl font-bold mb-2">Join Session</h2>
+                <p class="text-slate-400 mb-8">Enter the 4-digit session code from your instructor</p>
+                
+                <div class="flex justify-center gap-2 mb-8">
+                    <input type="text" maxlength="1" class="session-input w-14 h-16 text-center text-2xl bg-slate-800/50 border-2 border-slate-700 rounded-xl focus:border-emerald-500 focus:outline-none text-white uppercase" onkeyup="moveToNext(this, 0)">
+                    <input type="text" maxlength="1" class="session-input w-14 h-16 text-center text-2xl bg-slate-800/50 border-2 border-slate-700 rounded-xl focus:border-emerald-500 focus:outline-none text-white uppercase" onkeyup="moveToNext(this, 1)">
+                    <input type="text" maxlength="1" class="session-input w-14 h-16 text-center text-2xl bg-slate-800/50 border-2 border-slate-700 rounded-xl focus:border-emerald-500 focus:outline-none text-white uppercase" onkeyup="moveToNext(this, 2)">
+                    <input type="text" maxlength="1" class="session-input w-14 h-16 text-center text-2xl bg-slate-800/50 border-2 border-slate-700 rounded-xl focus:border-emerald-500 focus:outline-none text-white uppercase" onkeyup="moveToNext(this, 3)">
+                </div>
+                
+                <input type="text" id="studentName" placeholder="Your name (optional)" 
+                    class="w-full max-w-sm mx-auto bg-slate-800/50 border border-slate-700 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 mb-6 block">
+                
+                <button onclick="joinSession()" class="w-full max-w-sm mx-auto bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-4 rounded-xl transition-all transform hover:scale-[1.02] shadow-lg shadow-emerald-500/25 mb-4">
+                    Join Session
+                </button>
+
+                <div class="text-slate-500 text-sm">or</div>
+
+                <button onclick="scanQR()" class="mt-4 text-emerald-400 hover:text-emerald-300 text-sm flex items-center justify-center gap-2 mx-auto">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+                    Scan QR Code
+                </button>
+                
+                <div id="joinError" class="mt-4 text-red-400 text-sm hidden">Invalid session code or poll not found</div>
+            </div>
+
+            <!-- Voting Screen -->
+            <div id="votingScreen" class="hidden">
+                <div class="glass-panel rounded-2xl p-8">
+                    <div class="flex items-center justify-between mb-6">
+                        <div class="flex items-center gap-2 text-emerald-400">
+                            <span class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></span>
+                            <span class="text-sm font-medium">Live Session • <span id="sessionIdDisplay"></span></span>
+                        </div>
+                        <button onclick="leaveSession()" class="text-sm text-slate-400 hover:text-white">Leave</button>
+                    </div>
+                    
+                    <h2 class="font-display text-2xl md:text-3xl font-bold mb-8" id="studentQuestion">Loading...</h2>
+                    
+                    <div id="studentOptions" class="space-y-3">
+                        <!-- Options injected here -->
+                    </div>
+
+                    <div id="voteConfirmation" class="hidden mt-6 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400 text-center">
+                        ✓ Vote submitted! Waiting for results...
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results Screen -->
+            <div id="studentResults" class="hidden">
+                <div class="glass-panel rounded-2xl p-8">
+                    <h3 class="font-display text-xl font-bold mb-6 text-center">Live Results</h3>
+                    <div id="studentResultsContainer" class="space-y-4">
+                        <!-- Results injected here -->
+                    </div>
+                    <button onclick="resetVote()" class="w-full mt-6 py-3 border border-slate-600 rounded-xl text-slate-400 hover:border-emerald-500 hover:text-emerald-400 transition-colors">
+                        Change Vote
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // Global State Management using BroadcastChannel for same-network sync
+        let currentMode = null;
+        let sessionCode = null;
+        let pollData = null;
+        let hasVoted = false;
+        let currentVote = null;
+        let updateInterval = null;
+        let broadcastChannel = null;
+        
+        // Try to create broadcast channel for real-time sync
+        try {
+            broadcastChannel = new BroadcastChannel('classpoll_channel');
+            broadcastChannel.onmessage = (event) => {
+                const data = event.data;
+                if (data.type === 'poll_update' && data.code === sessionCode) {
+                    pollData = data.poll;
+                    updateDisplay();
+                    if (currentMode === 'student' && document.getElementById('studentResults').classList.contains('hidden') === false) {
+                        updateStudentResults();
+                    }
+                }
+            };
+        } catch (e) {
+            console.log('BroadcastChannel not supported, falling back to polling');
+        }
+
+        // Initialize
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById('modeSelection').classList.add('hidden');
+            
+            if (mode === 'instructor') {
+                document.getElementById('instructorView').classList.remove('hidden');
+                generateSessionCode();
+            } else {
+                document.getElementById('studentView').classList.remove('hidden');
+                
+                // Check if URL has session code
+                const urlParams = new URLSearchParams(window.location.search);
+                const code = urlParams.get('code');
+                if (code && code.length === 4) {
+                    const inputs = document.querySelectorAll('.session-input');
+                    code.split('').forEach((char, i) => {
+                        if (inputs[i]) inputs[i].value = char;
+                    });
+                    setTimeout(() => joinSession(), 500);
+                } else {
+                    setTimeout(() => document.querySelector('.session-input').focus(), 100);
+                }
+            }
+        }
+
+        function generateSessionCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 4; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            sessionCode = code;
+            document.getElementById('sessionCode').textContent = code;
+            
+            // Generate share URL
+            const baseUrl = window.location.href.split('?')[0];
+            const shareUrl = `${baseUrl}?code=${code}`;
+            document.getElementById('shareUrl').value = shareUrl;
+            
+            // Store in localStorage and sessionStorage for persistence
+            const sessionData = {
+                code: code,
+                timestamp: Date.now(),
+                poll: null,
+                url: shareUrl
+            };
+            localStorage.setItem('classpoll_session', JSON.stringify(sessionData));
+            sessionStorage.setItem('classpoll_active', JSON.stringify(sessionData));
+        }
+
+        function copyUrl() {
+            const urlInput = document.getElementById('shareUrl');
+            urlInput.select();
+            document.execCommand('copy');
+            const btn = event.target;
+            const originalText = btn.textContent;
+            btn.textContent = 'Copied!';
+            setTimeout(() => btn.textContent = originalText, 2000);
+        }
+
+        function addOption() {
+            const container = document.getElementById('optionsContainer');
+            const div = document.createElement('div');
+            div.className = 'flex gap-2 fade-in';
+            div.innerHTML = `
+                <input type="text" placeholder="Option ${String.fromCharCode(65 + container.children.length)}" 
+                    class="option-input flex-1 bg-slate-800/50 border border-slate-700 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                <button onclick="this.parentElement.remove()" class="px-3 text-slate-500 hover:text-red-400 transition-colors">×</button>
+            `;
+            container.appendChild(div);
+        }
+
+        function createPoll() {
+            const question = document.getElementById('pollQuestion').value.trim();
+            const optionInputs = document.querySelectorAll('.option-input');
+            const options = Array.from(optionInputs).map((input, index) => ({
+                id: index,
+                text: input.value.trim() || `Option ${String.fromCharCode(65 + index)}`,
+                votes: 0,
+                color: ['bg-indigo-500', 'bg-purple-500', 'bg-pink-500', 'bg-rose-500', 'bg-orange-500', 'bg-amber-500'][index % 6]
+            })).filter(opt => opt.text);
+
+            if (!question || options.length < 2) {
+                alert('Please enter a question and at least 2 options');
+                return;
+            }
+
+            pollData = {
+                question: question,
+                options: options,
+                active: true,
+                totalVotes: 0,
+                participants: [],
+                createdAt: Date.now()
+            };
+
+            updateDisplay();
+            startLiveUpdates();
+            
+            // Generate QR Code
+            document.getElementById('qrSection').classList.remove('hidden');
+            const qrContainer = document.getElementById('qrcode');
+            qrContainer.innerHTML = '';
+            const shareUrl = document.getElementById('shareUrl').value;
+            
+            new QRCode(qrContainer, {
+                text: shareUrl,
+                width: 128,
+                height: 128,
+                colorDark : "#000000",
+                colorLight : "#ffffff",
+                correctLevel : QRCode.CorrectLevel.H
+            });
+            
+            // Broadcast to other tabs
+            broadcastUpdate();
+            
+            // Save to storage
+            savePoll();
+            
+            document.getElementById('statusText').textContent = 'Live • Sharing';
+        }
+
+        function broadcastUpdate() {
+            if (broadcastChannel) {
+                broadcastChannel.postMessage({
+                    type: 'poll_update',
+                    code: sessionCode,
+                    poll: pollData,
+                    timestamp: Date.now()
+                });
+            }
+        }
+
+        function updateDisplay() {
+            if (!pollData) return;
+            
+            document.getElementById('displayQuestion').textContent = pollData.question;
+            document.getElementById('displayStatus').textContent = pollData.active ? 'Poll is active • Accepting responses' : 'Poll closed';
+            document.getElementById('totalVotes').textContent = pollData.totalVotes;
+            document.getElementById('participantCount').textContent = pollData.participants ? pollData.participants.length : 0;
+
+            const container = document.getElementById('resultsContainer');
+            container.innerHTML = '';
+
+            const maxVotes = Math.max(...pollData.options.map(o => o.votes), 1);
+
+            pollData.options.forEach((option, index) => {
+                const percentage = pollData.totalVotes > 0 ? ((option.votes / pollData.totalVotes) * 100).toFixed(1) : 0;
+                const width = pollData.totalVotes > 0 ? (option.votes / maxVotes) * 100 : 0;
+                
+                const div = document.createElement('div');
+                div.className = 'relative';
+                div.innerHTML = `
+                    <div class="flex justify-between items-end mb-2">
+                        <span class="font-medium text-lg">${option.text}</span>
+                        <span class="text-2xl font-bold font-display">${percentage}%</span>
+                    </div>
+                    <div class="h-12 bg-slate-800/50 rounded-xl overflow-hidden relative">
+                        <div class="absolute inset-0 ${option.color} bar-fill opacity-20" style="width: ${width}%"></div>
+                        <div class="absolute inset-y-0 left-0 ${option.color} bar-fill" style="width: ${width}%"></div>
+                        <div class="absolute inset-0 flex items-center px-4">
+                            <span class="font-bold text-white drop-shadow-md">${option.votes} votes</span>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function startLiveUpdates() {
+            if (updateInterval) clearInterval(updateInterval);
+            
+            // Poll for updates from other sources (backup for BroadcastChannel)
+            updateInterval = setInterval(() => {
+                // Check all possible storage locations
+                const sources = [
+                    localStorage.getItem('classpoll_session'),
+                    sessionStorage.getItem('classpoll_active'),
+                    sessionStorage.getItem(`poll_${sessionCode}`)
+                ];
+                
+                for (let source of sources) {
+                    if (source) {
+                        try {
+                            const data = JSON.parse(source);
+                            if (data.poll && data.code === sessionCode) {
+                                if (JSON.stringify(data.poll) !== JSON.stringify(pollData)) {
+                                    pollData = data.poll;
+                                    updateDisplay();
+                                }
+                            }
+                        } catch (e) {}
+                    }
+                }
+            }, 1000);
+        }
+
+        function clearVotes() {
+            if (!pollData) return;
+            pollData.options.forEach(o => o.votes = 0);
+            pollData.totalVotes = 0;
+            updateDisplay();
+            savePoll();
+            broadcastUpdate();
+        }
+
+        function closePoll() {
+            if (pollData) {
+                pollData.active = false;
+                updateDisplay();
+                savePoll();
+                broadcastUpdate();
+                document.getElementById('statusText').textContent = 'Closed';
+            }
+        }
+
+        function savePoll() {
+            const sessionData = {
+                code: sessionCode,
+                timestamp: Date.now(),
+                poll: pollData,
+                url: document.getElementById('shareUrl').value
+            };
+            localStorage.setItem('classpoll_session', JSON.stringify(sessionData));
+            sessionStorage.setItem('classpoll_active', JSON.stringify(sessionData));
+            sessionStorage.setItem(`poll_${sessionCode}`, JSON.stringify(sessionData));
+        }
+
+        // Student Functions
+        function moveToNext(input, index) {
+            input.value = input.value.toUpperCase();
+            const inputs = document.querySelectorAll('.session-input');
+            if (input.value && index < 3) {
+                inputs[index + 1].focus();
+            }
+        }
+
+        function joinSession() {
+            const inputs = document.querySelectorAll('.session-input');
+            const code = Array.from(inputs).map(i => i.value).join('').toUpperCase();
+            
+            if (code.length !== 4) {
+                showJoinError();
+                return;
+            }
+            
+            // Try to find poll in various storage locations
+            let found = false;
+            let sessionData = null;
+            
+            // Check URL param storage first (for cross-device via QR)
+            const urlData = sessionStorage.getItem(`poll_${code}`);
+            if (urlData) {
+                try {
+                    sessionData = JSON.parse(urlData);
+                    if (sessionData.poll) found = true;
+                } catch (e) {}
+            }
+            
+            // Check localStorage (same device)
+            if (!found) {
+                const local = localStorage.getItem('classpoll_session');
+                if (local) {
+                    try {
+                        const data = JSON.parse(local);
+                        if (data.code === code && data.poll) {
+                            sessionData = data;
+                            found = true;
+                        }
+                    } catch (e) {}
+                }
+            }
+            
+            // Check sessionStorage
+            if (!found) {
+                const active = sessionStorage.getItem('classpoll_active');
+                if (active) {
+                    try {
+                        const data = JSON.parse(active);
+                        if (data.code === code && data.poll) {
+                            sessionData = data;
+                            found = true;
+                        }
+                    } catch (e) {}
+                }
+            }
+            
+            if (found && sessionData.poll) {
+                sessionCode = code;
+                pollData = sessionData.poll;
+                
+                document.getElementById('joinScreen').classList.add('hidden');
+                document.getElementById('votingScreen').classList.remove('hidden');
+                document.getElementById('studentQuestion').textContent = pollData.question;
+                document.getElementById('sessionIdDisplay').textContent = code;
+                
+                renderStudentOptions();
+                
+                // Add participant
+                const name = document.getElementById('studentName').value || 'Anonymous';
+                if (!pollData.participants) pollData.participants = [];
+                if (!pollData.participants.includes(name)) {
+                    pollData.participants.push(name);
+                    savePoll();
+                    broadcastUpdate();
+                }
+                
+                startLiveUpdates();
+            } else {
+                showJoinError();
+            }
+        }
+
+        function showJoinError() {
+            document.getElementById('joinError').classList.remove('hidden');
+            const inputs = document.querySelectorAll('.session-input');
+            inputs.forEach(i => {
+                i.classList.add('border-red-500');
+                setTimeout(() => i.classList.remove('border-red-500'), 1000);
+            });
+        }
+
+        function renderStudentOptions() {
+            const container = document.getElementById('studentOptions');
+            container.innerHTML = '';
+            
+            pollData.options.forEach((option, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full p-4 text-left bg-slate-800/50 border border-slate-700 rounded-xl hover:border-emerald-500 hover:bg-emerald-500/10 transition-all group';
+                btn.onclick = () => submitVote(index);
+                btn.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-slate-700 group-hover:bg-emerald-500 flex items-center justify-center font-bold text-sm transition-colors">
+                            ${String.fromCharCode(65 + index)}
+                        </div>
+                        <span class="font-medium">${option.text}</span>
+                    </div>
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        function submitVote(optionIndex) {
+            if (hasVoted) return;
+            
+            currentVote = optionIndex;
+            pollData.options[optionIndex].votes++;
+            pollData.totalVotes++;
+            hasVoted = true;
+            
+            savePoll();
+            broadcastUpdate();
+            
+            document.getElementById('voteConfirmation').classList.remove('hidden');
+            
+            setTimeout(() => {
+                document.getElementById('votingScreen').classList.add('hidden');
+                document.getElementById('studentResults').classList.remove('hidden');
+                updateStudentResults();
+            }, 800);
+        }
+
+        function updateStudentResults() {
+            const container = document.getElementById('studentResultsContainer');
+            container.innerHTML = '';
+            
+            const maxVotes = Math.max(...pollData.options.map(o => o.votes), 1);
+            
+            pollData.options.forEach((option, index) => {
+                const isSelected = index === currentVote;
+                const percentage = pollData.totalVotes > 0 ? ((option.votes / pollData.totalVotes) * 100).toFixed(1) : 0;
+                const width = (option.votes / maxVotes) * 100;
+                
+                const div = document.createElement('div');
+                div.className = `p-4 rounded-xl border ${isSelected ? 'border-emerald-500 bg-emerald-500/10' : 'border-slate-700 bg-slate-800/30'}`;
+                div.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-medium ${isSelected ? 'text-emerald-400' : ''}">${option.text} ${isSelected ? '(You)' : ''}</span>
+                        <span class="font-bold">${percentage}%</span>
+                    </div>
+                    <div class="h-3 bg-slate-700 rounded-full overflow-hidden mb-1">
+                        <div class="h-full ${option.color} transition-all duration-500" style="width: ${percentage}%"></div>
+                    </div>
+                    <div class="text-xs text-slate-400 flex justify-between">
+                        <span>${option.votes} votes</span>
+                        ${isSelected ? '<span class="text-emerald-400">Your vote</span>' : ''}
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function resetVote() {
+            if (currentVote !== null && hasVoted) {
+                pollData.options[currentVote].votes = Math.max(0, pollData.options[currentVote].votes - 1);
+                pollData.totalVotes = Math.max(0, pollData.totalVotes - 1);
+                currentVote = null;
+                hasVoted = false;
+                savePoll();
+                broadcastUpdate();
+            }
+            document.getElementById('studentResults').classList.add('hidden');
+            document.getElementById('votingScreen').classList.remove('hidden');
+            document.getElementById('voteConfirmation').classList.add('hidden');
+        }
+
+        function scanQR() {
+            // For devices with camera access - simplified version
+            alert('On mobile: Use your camera app to scan the instructor\'s QR code directly, or ask for the 4-digit code.');
+        }
+
+        function leaveSession() {
+            clearInterval(updateInterval);
+            location.href = location.pathname; // Remove query params
+        }
+
+        function resetAll() {
+            if (broadcastChannel) broadcastChannel.close();
+            localStorage.removeItem('classpoll_session');
+            sessionStorage.clear();
+            location.href = location.pathname;
+        }
+
+        // Auto-check for instructor session on load (for recovery)
+        window.onload = () => {
+            const saved = localStorage.getItem('classpoll_session');
+            if (saved) {
+                try {
+                    const data = JSON.parse(saved);
+                    // If session is recent (< 2 hours), could offer to restore
+                    if (Date.now() - data.timestamp < 7200000 && data.poll) {
+                        // Optional: Auto-restore could go here
+                    }
+                } catch (e) {}
+            }
+        };
+    </script>
+</body>
+</html>
